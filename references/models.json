@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-12-02",
+  "source": "https://wiki.agnes-ai.com/llms.txt",
+  "note": "Official documentation snapshot, not an authenticated availability check. Access depends on account permissions. Use --model to select another compatible model.",
+  "defaults": {
+    "text": "agnes-3.0-flash",
+    "image": "agnes-image-2.5-flash",
+    "video": "agnes-video-2.5"
+  },
+  "models": [
+    {"id": "agnes-3.0-flash", "type": "text", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-30-flash"},
+    {"id": "agnes-3.0-pro", "type": "text", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-30-pro"},
+    {"id": "agnes-2.5-pro", "type": "text", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-25-pro"},
+    {"id": "agnes-2.5-pro-beta", "type": "text", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-25-pro-beta"},
+    {"id": "agnes-2.5-pro-theta", "type": "text", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-25-pro-theta"},
+    {"id": "agnes-image-2.0-flash", "type": "image", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-image-20-flash"},
+    {"id": "agnes-image-2.1-flash", "type": "image", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-image-21-flash"},
+    {"id": "agnes-image-2.5-flash", "type": "image", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-image-25-flash"},
+    {"id": "agnes-video-2.5", "type": "video", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-video-25"},
+    {"id": "agnes-video-2.5-flash", "type": "video", "status": "documented", "cli_supported": true, "source": "https://wiki.agnes-ai.com/en/docs/agnes-video-25-flash"},
+    {"id": "agnes-sys1-1.0", "type": "decision", "status": "documented", "cli_supported": false, "endpoint": "/v1/systemone", "note": "Separate decision API; not a Chat Completions model.", "source": "https://wiki.agnes-ai.com/en/docs/agnes-sys1-10"}
+  ],
+  "retired_or_deprecated": [
+    {"id": "agnes-2.5-flash", "status": "retired", "retired_at": "2026-11-30", "replacement": "agnes-3.0-flash", "source": "https://wiki.agnes-ai.com/en/docs/agnes-25-flash"},
+    {"id": "agnes-2.0-flash", "status": "deprecated", "replacement": "agnes-3.0-flash", "source": "https://wiki.agnes-ai.com/llms.txt"}
+  ]
+}

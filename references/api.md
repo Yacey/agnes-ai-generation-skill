@@ -1,110 +1,144 @@
 # Agnes AI API Reference
 
-Base host: `https://apihub.agnes-ai.com`
+Contract review date: **2026-12-02**. These are documented request contracts, not a claim that every model is enabled or live-tested.
 
-Authentication: `Authorization: Bearer YOUR_API_KEY`
+Host: `https://apihub.agnes-ai.com`; authenticate with `Authorization: Bearer YOUR_API_KEY` and send JSON with `Content-Type: application/json`. The OpenAI SDK uses base URL `https://apihub.agnes-ai.com/v1`; the CLI stores the host without `/v1` and supplies complete paths.
 
-Content type: `application/json`
+## Official sources
+
+- [Documentation index](https://wiki.agnes-ai.com/llms.txt)
+- [Agnes 3.0 Flash](https://wiki.agnes-ai.com/en/docs/agnes-30-flash)
+- [Agnes 3.0 Pro](https://wiki.agnes-ai.com/en/docs/agnes-30-pro)
+- [Image 2.5 Flash](https://wiki.agnes-ai.com/en/docs/agnes-image-25-flash)
+- [Video 2.5](https://wiki.agnes-ai.com/en/docs/agnes-video-25)
+- [Video 2.5 Flash](https://wiki.agnes-ai.com/en/docs/agnes-video-25-flash)
+- [Sys1 1.0](https://wiki.agnes-ai.com/en/docs/agnes-sys1-10)
+- [2.5 Flash retirement notice](https://wiki.agnes-ai.com/en/docs/agnes-25-flash)
+
+The official Quickstart still selects `agnes-2.5-flash`, whose model page announces retirement on 2026-11-30. Prefer the current model-specific pages. The local [models.json](models.json) snapshot records documented models and lifecycle notes; it does not prove account access.
 
 ## Text
 
-Endpoint: `POST /v1/chat/completions`
+Endpoint: `POST /v1/chat/completions`. Default: `agnes-3.0-flash`.
 
-Model: `agnes-2.0-flash`
+Also documented: `agnes-3.0-pro`, `agnes-2.5-pro`, `agnes-2.5-pro-beta`, `agnes-2.5-pro-theta`. Use `text --model <ID>` to select one. Do not assume deprecated `agnes-2.0-flash` or retired `agnes-2.5-flash` remains available.
 
-Required:
+```json
+{
+  "model": "agnes-3.0-flash",
+  "messages": [{"role": "user", "content": "Hello"}],
+  "max_tokens": 1024,
+  "temperature": 0.7
+}
+```
 
-- `model`: fixed as `agnes-2.0-flash`
-- `messages`: OpenAI-compatible chat messages
+Optional fields include `top_p`, `stream`, `tools`, and `tool_choice`. Text is returned in `choices[].message.content`; streaming uses SSE. The CLI aggregates streamed text. Sending tool definitions does not execute tools.
 
-Optional:
+The 3.0 docs also describe `/v1/responses`, `/v1/messages`, multimodal message blocks, and extension fields. This CLI exposes Chat Completions generation, not every documented endpoint or a complete agent loop. Earlier v0.1.0 Responses continuation failures are historical, not a new-model reliability test.
 
-- `temperature`: number
-- `top_p`: number
-- `max_tokens`: number
-- `stream`: boolean
-- `tools`: array
-- `tool_choice`: string or object
+`models --live` attempts `GET /v1/models`. This is experimental OpenAI-compatible discovery: no explicit official Agnes contract was found for this endpoint. It requires a key, may be unsupported, and reports provider errors rather than substituting a success claim.
 
-Response is OpenAI-compatible and includes `choices[].message.content` and `usage`.
+## Images
 
-## Image
+Endpoint: `POST /v1/images/generations`. Default: `agnes-image-2.5-flash`. The 2.5 page states that its request/response contract remains the same as 2.1 Flash. Earlier 2.1 and 2.0 image models remain selectable.
 
-Endpoint: `POST /v1/images/generations`
+| Field | Meaning |
+| --- | --- |
+| `model` | Selected image model |
+| `prompt` | Generation or edit instruction |
+| `size` | Prefer `1K`, `2K`, `3K`, `4K`; CLI default `1K` |
+| `ratio` | `1:1`, `3:4`, `4:3`, `16:9`, `9:16`, `2:3`, `3:2`, `21:9` |
+| `extra_body.image` | Input URL/Data URI array for editing or composition |
+| `extra_body.response_format` | `url` for URL output; docs also describe `b64_json` |
+| `return_base64` | Documented top-level flag for text-to-image Base64 output |
 
-Model: `agnes-image-2.1-flash`
+The CLI requests URL output. Repeating `--image` supplies multiple input images. For Image 2.1/2.5, exact sizes such as `1024x768` remain compatible, but unsupported dimensions may be normalized. A tier plus ratio is more predictable: documented 16:9 `2K` output is `2624x1472`, not `2560x1440`. Image 2.0 retains exact-size handling and defaults to `1024x768`; do not assume newer tier/ratio options apply to it.
 
-Required:
+### Raw HTTP image body
 
-- `model`: fixed as `agnes-image-2.1-flash`
-- `prompt`: text instruction for image generation or editing
+```json
+{
+  "model": "agnes-image-2.5-flash",
+  "prompt": "Make the scene rainy while preserving composition",
+  "size": "2K",
+  "ratio": "16:9",
+  "extra_body": {
+    "image": ["https://example.com/input.png"],
+    "response_format": "url"
+  }
+}
+```
 
-Optional:
+**Keep the nested `extra_body` for images.** The current official cURL examples use it and explicitly warn against placing `response_format` at the top level. Although the parameter table also lists top-level `image`, the image-edit notes and complete cURL examples use `extra_body.image`; this CLI follows those complete examples.
 
-- `size`: output size such as `1024x768`
-- `extra_body.image`: array of input image URLs for image-to-image
-- `extra_body.response_format`: use `url` for image URLs
+URL responses normally contain `data[].url`. Do not assume Base64 results contain a URL. Preserve raw output if inspecting another documented output format.
 
-Prompt structure:
+## Video 2.5
 
-`[Subject] + [Scene / Environment] + [Style] + [Lighting] + [Composition] + [Quality Requirements]`
+Create: `POST /v1/videos`. Retrieve: `GET /agnesapi?video_id=<ID>&model_name=<CREATION_MODEL>`.
 
-For image-to-image, state what should change and what must remain unchanged.
+Defaults: `model=agnes-video-2.5`, `seconds="5"`, `size="720P"`, `aspect_ratio="16:9"`.
 
-For non-English user prompts, translate to English before sending the request. Preserve visual specifics and constraints.
+| Field | Supported values |
+| --- | --- |
+| `model` | `agnes-video-2.5` or `agnes-video-2.5-flash` |
+| `prompt` | Video description; reference placeholders use `<Picture N>`, `<Audio N>`, `<Video N>` |
+| `mode` | `text`, `keyframe`, `reference` |
+| `seconds` | String integer from `"4"` through `"12"` |
+| `size` | Standard: `720P`, `1080P`, `1K`, `2K`; Flash: `720P` only |
+| `aspect_ratio` | `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16` |
+| `seed` | Optional integer |
+| `n` | Only `1` |
 
-## Video
+Video 2.5 does **not** accept `width`, `height`, `fps`, `num_frames`, `num_inference_steps`, or `quality`; do not carry old frame-based defaults into new requests. Use `size` for a resolution tier, not `WIDTHxHEIGHT`.
 
-Create task endpoint: `POST /v1/videos`
+### Modes
 
-Recommended result endpoint: `GET /agnesapi?video_id={video_id}`
+| Mode | Required media | Disallowed media |
+| --- | --- | --- |
+| `text` | None | All media fields |
+| `keyframe` | At least one of `first_frame`, `last_frame` | `images`, `audios`, `videos` |
+| `reference` | At least one nonempty `images`, `audios`, `videos` | `first_frame`, `last_frame` |
 
-Legacy task endpoint: `GET /v1/videos/{task_id}`
+Keyframe control attempts to preserve the actual first/last composition. Reference mode uses content, style, motion, or rhythm and may recompose the scene. Media URLs must be publicly accessible until completion.
 
-Model: `agnes-video-v2.0`
+Standard 2.5 supports up to 8 reference images, 3 audio files, and 1 video, at most 12 reference files in total. Flash supports at most 5 images and 3 audios; nonempty video references are rejected. The service additionally validates media dimensions, file sizes, frame rates, and source durations; local mode/count validation does not inspect remote files.
 
-The video API is asynchronous. Create a task, then retrieve or poll by the returned `video_id` when present. Fall back to `task_id` only for older responses.
+Each reference-video object has required `url`, optional nonnegative `start_seconds` (default 0), and optional boolean `require_audio` (default false). Use repeated `--reference-video URL` for defaults, or `--videos-json` for object options.
 
-Use English prompts for video generation whenever possible. If the user prompt is not English, translate it to English first, preserving subject, action, scene, camera movement, lighting, style, and constraints.
+### Raw HTTP video body
 
-Required:
+```json
+{
+  "model": "agnes-video-2.5",
+  "prompt": "Use <Picture 1> as the character and <Audio 1> as the rhythm reference",
+  "mode": "reference",
+  "seconds": "5",
+  "size": "720P",
+  "aspect_ratio": "16:9",
+  "images": ["https://example.com/character.png"],
+  "audios": ["https://example.com/music.mp3"]
+}
+```
 
-- `model`: fixed as `agnes-video-v2.0`
-- `prompt`: text description of the video
+**Video 2.5 extension fields are top-level JSON.** Its official Python SDK example passes them through SDK `extra_body`, which the SDK merges into the request body. Do not serialize that SDK wrapper as a nested video `extra_body`. This differs from the documented raw image contract above.
 
-Optional:
+CLI migration: one `--image` defaults to keyframe `first_frame`; multiple images default to `reference`. `--mode keyframes` maps one/two images to first/last frames, and `ti2vid` remains an automatic-mode alias. Explicit frame parameters are retained only for `--model agnes-video-v2.0`; current availability of that legacy service has not been verified.
 
-- `image`: input image URL or image URL array for image-to-video
-- `mode`: generation mode such as `ti2vid` or `keyframes`
-- `height`: integer, default `768`
-- `width`: integer, default `1152`
-- `num_frames`: integer, must be `<= 441` and satisfy `8n + 1`
-- `num_inference_steps`: integer
-- `seed`: integer
-- `frame_rate`: number, supported range `1-60`
-- `negative_prompt`: string
-- `extra_body.image`: array for multi-image video or keyframe mode
-- `extra_body.mode`: set to `keyframes` for keyframe animation
+### Retrieval and completion
 
-Common status values:
+Save `video_id` from creation; `id` and `task_id` identify the asynchronous task. The CLI preserves ID kind and selected model during polling. For a manually supplied ID, specify `--id-kind video_id` even if it lacks a `video_` prefix. `--id-kind task_id` selects the legacy `/v1/videos/{task_id}` route; `auto` retains old prefix inference for compatibility.
 
-- `queued`
-- `in_progress`
-- `completed`
-- `failed`
+Always include the creation model in new result queries. The documented query without `model_name` is valid only for `text` mode; the retained `--no-model-name` option must not be used for keyframe/reference tasks.
 
-The create response may include both `task_id` and `video_id`; `video_id` is the recommended lookup identifier for new integrations. The completed response usually includes a video URL. In live responses this may appear as `video_url`, `url`, or `remixed_from_video_id`, plus `size`, `seconds`, and `usage.duration_seconds`.
+Use public `status` and `progress`, not `internal_status` or `internal_progress`. Poll with a finite timeout until `completed` or `failed`. Deliver the top-level `url` when completed. Compatibility extraction also recognizes `video_url` and an HTTP(S) `remixed_from_video_id`; the latter is normally a source identifier, not a guaranteed result URL. Failed tasks exit unsuccessfully even when `error` is absent/null.
 
-Recommended video defaults:
+## Decision model
 
-- Standard: `width=1152`, `height=768`, `num_frames=121`, `frame_rate=24`
-- Short smoke test: `num_frames=81`, `frame_rate=24`
-- Reproducibility: set `seed`
+`agnes-sys1-1.0` uses `POST /v1/systemone`, with `state` and named `questions`, returning named `answers`. It is documented in the model snapshot but not implemented by this CLI. Do not pass it to Chat Completions or claim generic `--model` support implements its schema.
 
-## Error Codes
+## Errors and validation scope
 
-- `400`: invalid request
-- `401`: unauthorized; check API key
-- `404`: task not found
-- `500`: server error
-- `503`: service busy; retry later
+Common statuses include `400` invalid parameters, `401/403` authorization or model access, `404` unknown task or unsupported route, `429` rate limiting, and `500/503` provider failures. Preserve status and provider error details without credentials. Do not automatically repeat generation requests, since that can create duplicate billable tasks.
+
+Offline tests verify local contracts and error handling without a provider key. The 2026-12-02 update did not run new paid-capable generation requests; official examples and v0.1.0 historical tests are not new-model end-to-end verification.

@@ -1,115 +1,49 @@
 ---
 name: agnes-ai-generation
-description: Call Agnes AI / Sapiens AI generation APIs for text, image, and video. Use when the user asks to use Agnes models, Agnes Image, Agnes Video, Agnes 2.0 Flash, apihub.agnes-ai.com, or to generate text, images, edit images, create videos, animate images, create keyframe videos, or test Agnes API calls.
+description: Use when the user requests Agnes AI or Sapiens AI model generation, Agnes API integration or testing, or text, image, or video creation specifically through apihub.agnes-ai.com.
 ---
 
 # Agnes AI Generation
 
-Use this skill to call Agnes text, image, and video generation APIs through `https://apihub.agnes-ai.com`.
+Call Agnes text, image, and video APIs through `scripts/agnes_api.py`. Read [references/api.md](references/api.md) for mode rules, raw HTTP payloads, and official sources. The bundled [model snapshot](references/models.json) records documentation rather than account access.
 
-## Quick Start
+## Setup and model selection
 
-1. Read `references/api.md` when endpoint details, parameters, or response fields are needed.
-2. Use `scripts/agnes_api.py` for real API calls instead of rewriting curl by hand.
-3. Require an API key in `AGNES_API_KEY`, `AGNES_API_TOKEN`, or `APIHUB_AGNES_API_KEY`. Never print the key.
-4. For light live verification, run `smoke-test`; it avoids video creation by default. Add `--include-image-edit` for image-to-image, and add `--video-case <case>` explicitly for video modes. Treat the skill as fully tested only when basic text, text streaming, text tool calling, text-to-image, image-to-image, text-to-video, image-to-video, multi-image video, keyframe video, and video retrieval return successful responses.
+- Require `AGNES_API_KEY`, `AGNES_API_TOKEN`, or `APIHUB_AGNES_API_KEY` for live requests. Never print credentials.
+- Use `models` without a key for the documented catalog. `models --live` is experimental OpenAI-compatible discovery; the server may not support it.
+- Defaults: text `agnes-3.0-flash`, image `agnes-image-2.5-flash`, video `agnes-video-2.5`. Each generation command accepts `--model`.
+- `agnes-2.5-flash` has an official retirement date of 2026-11-30; the official Quickstart still uses it. Use the current model pages. `agnes-2.0-flash` is deprecated.
+- `agnes-sys1-1.0` is a decision model with a separate `/v1/systemone` schema; this CLI does not implement it.
 
 ## Commands
 
-Text generation:
-
 ```bash
-python scripts/agnes_api.py text --prompt "Write a concise product tagline for an AI assistant."
+python scripts/agnes_api.py models
+python scripts/agnes_api.py text --prompt "Write a concise tagline."
+python scripts/agnes_api.py text --model agnes-3.0-pro --prompt "Explain this tradeoff." --stream
+python scripts/agnes_api.py image --prompt "A futuristic city at sunrise" --size 2K --ratio 16:9
+python scripts/agnes_api.py image --prompt "Change the lighting while preserving composition" --image https://example.com/input.png
+python scripts/agnes_api.py video --prompt "A cat walks along the beach, gentle tracking shot" --seconds 5 --size 720P --poll
+python scripts/agnes_api.py video --prompt "Animate subtle natural motion" --image https://example.com/input.png --poll
+python scripts/agnes_api.py video --mode keyframe --prompt "Smooth transition" --first-frame https://example.com/first.png --last-frame https://example.com/last.png --poll
+python scripts/agnes_api.py video --mode reference --prompt "Use <Picture 1> as a character reference" --image https://example.com/input.png --poll
+python scripts/agnes_api.py video-get video_123 --id-kind video_id --model-name agnes-video-2.5
 ```
 
-Streaming text:
+## Generation decisions
 
-```bash
-python scripts/agnes_api.py text --prompt "Write a short product intro." --stream
-```
+- Preserve the original prompt by default. `--translate-prompt` explicitly opts into an additional text-model call; preserve requested text, composition, movement, and constraints. The former `--no-translate-prompt` flag remains accepted.
+- Image 2.1/2.5 accept `1K`, `2K`, `3K`, `4K` plus `--ratio`. Exact dimensions remain compatible but may be normalized. Image 2.0 defaults to legacy `1024x768`. Repeat `--image` for composition.
+- Video 2.5 uses `seconds` (4–12), resolution-tier `size`, and `aspect_ratio`. Never send old frame counts, frame rates, pixel dimensions, inference steps, or negative prompts to 2.5.
+- A single video `--image` defaults to first-frame control; multiple images default to reference mode. Select `keyframe` when an image must be the actual first/last frame, or `reference` for content/style guidance. Reference mode also accepts repeated `--audio` and `--reference-video`; use `--videos-json` for reference-video options.
+- Video 2.5 Flash accepts only `720P`, up to 5 reference images and 3 audios, with no reference videos. Standard 2.5 accepts up to 8 images, 3 audios, and 1 video, at most 12 reference files total.
+- Preserve both returned ID type and selected model when retrieving. Prefer the emitted `next_steps` or `--poll`. Use `--id-kind video_id` when a returned video ID lacks the `video_` prefix. `--id-kind task_id` explicitly selects legacy task lookup.
+- Only explicit `--model agnes-video-v2.0` enables old frame-based parameters. Legacy service availability has not been verified. `keyframes` and `ti2vid` remain migration aliases for existing commands.
 
-Streaming output is normalized and includes aggregated `content`, `events`, `done`, and a short `raw_prefix`.
+## Results and verification
 
-Image generation:
-
-```bash
-python scripts/agnes_api.py image --prompt "A luminous floating city above a misty canyon at sunrise, cinematic realism" --size 1024x768
-```
-
-Image-to-image:
-
-```bash
-python scripts/agnes_api.py image --prompt "Turn the scene into a rainy cyberpunk night while preserving composition" --image https://example.com/input.png --size 1024x768
-```
-
-Text-to-video with polling:
-
-```bash
-python scripts/agnes_api.py video --prompt "A cinematic shot of a cat walking on the beach at sunset" --poll
-```
-
-Image-to-video:
-
-```bash
-python scripts/agnes_api.py video --prompt "Animate subtle camera movement and natural lighting" --image https://example.com/image.png --poll
-```
-
-Keyframe / multi-image video:
-
-```bash
-python scripts/agnes_api.py video --prompt "Create a smooth cinematic transition between the two keyframes" --image https://example.com/a.png --image https://example.com/b.png --mode keyframes --poll
-```
-
-Retrieve a video task:
-
-```bash
-python scripts/agnes_api.py video-get video_123456
-```
-
-Light live smoke test:
-
-```bash
-python scripts/agnes_api.py smoke-test
-```
-
-Image edit smoke test:
-
-```bash
-python scripts/agnes_api.py smoke-test --include-image-edit
-```
-
-Single video smoke test:
-
-```bash
-python scripts/agnes_api.py smoke-test --video-case text-to-video
-```
-
-## Workflow
-
-- Prefer `agnes-2.0-flash` for text chat/completions.
-- Do not use Agnes Responses API multi-turn function calling for autonomous tool workflows. Live testing showed the provider can return `function_call` with overall `status=completed`, and submitting `function_call_output` with `previous_response_id` may fail. Use this skill's chat completions path for text generation and treat tool-calling as best-effort request-shape compatibility only.
-- Prefer `agnes-image-2.1-flash` for text-to-image, image-to-image, and high-information-density image generation. High-density generation is prompt-driven; include subject hierarchy, environment, secondary details, lighting, composition, and quality requirements.
-- Prefer `agnes-video-v2.0` for text-to-video, image-to-video, multi-image video, keyframe animation, prompt-based motion and scene control, cinematic output, asynchronous task creation, polling-based result retrieval, and seed-based reproducibility.
-- For image and video generation, convert any non-English user prompt to a fluent English generation prompt before calling the image/video API. English prompts are more stable for Agnes video generation. Preserve concrete visual details, style, lighting, composition, motion, camera instructions, and constraints during translation.
-- For videos, remember the API is asynchronous: create a task first, then poll or retrieve by `video_id` when the create response includes it. The script falls back to legacy `task_id` lookup only when `video_id` is absent.
-- The script validates image sizes, video frame counts, frame rates, and dimensions before sending requests. `num_frames` must be `8n + 1` and `<= 441`; `81` or `121` are good short values.
-- The video command defaults to `num_frames=121` and `frame_rate=24` for more stable generation. Video smoke tests default to `num_frames=81` and `frame_rate=24`.
-- Warn the user before costly or long-running live video generation unless they explicitly asked to test or generate video.
-- Test video capabilities one at a time with `smoke-test --video-case <case>` to avoid creating many tasks at once. Supported cases are `text-to-video`, `image-to-video`, `multi-image`, and `keyframes`.
-
-## Current Validation Notes
-
-- Confirmed locally: skill metadata validation and Python syntax.
-- Confirmed by live API: basic text, streaming text, tool-calling request shape, text-to-image, image-to-image, high-information-density text-to-image, Chinese prompt translation for image/video, completed text-to-video URL retrieval, and completed image-to-video URL retrieval.
-- Caveat: Agnes may accept tool-calling request parameters without consistently returning `tool_calls`; use `smoke-test --strict-tools` when strict tool-call validation is required.
-- Caveat: Agnes Responses API multi-turn function calling is not reliable for agent tool loops; do not rely on it for Codex/Claude-style automatic tool continuation.
-- Supported by the script and smoke-test selector, but not re-run end-to-end in the latest pass: multi-image video and keyframe animation.
-- Not yet confirmed end-to-end: completed URL retrieval for every multi-image video and keyframe animation task. A previous text-to-video task returned a provider-side `division by zero` error, so keep video retries visible and report provider errors clearly.
-
-## Output Handling
-
-- Return generated image/video URLs directly by default. Do not download, save, open, or inspect generated media unless the user explicitly asks for a local file or visual inspection.
-- For image responses, expect URL-style results when `extra_body.response_format` is `url`.
-- For video responses, extract URLs from `video_url`, `url`, or `remixed_from_video_id` when `status` is `completed`.
-- For video retrieval, prefer `GET /agnesapi?video_id=...&model_name=agnes-video-v2.0`; legacy `GET /v1/videos/{task_id}` remains a fallback.
-- If a request fails, report HTTP status and provider error body without exposing the API key.
+- Return `content` or generated `urls` and retain useful provider errors. Deliver video media when `status=completed`; `failed` is an unsuccessful result even without an `error` object. Do not treat internal status/progress as completion.
+- Return media URLs by default. Download or inspect files when the user requests it. `--raw` exposes the original provider result.
+- Tool definitions can be sent with `text --tools-json` and `--tool-choice-json`. The CLI uses Chat Completions and does not execute tools or continue automatic tool loops. Old Responses failures do not establish current 3.0 behavior.
+- Run `python -m unittest discover -s tests -v` for offline regression checks. `smoke-test` sends paid-capable text/image requests; explicit `--video-case` adds video creation. Use live tests only within the user's authorized scope.
+- This update was checked against official docs on 2026-12-02 and verified offline. No API key was configured, so new-model generation has not been validated end to end. Report actual live results without inheriting v0.1.0 claims.

@@ -1,4 +1,4 @@
 interface:
   display_name: "Agnes AI Generation"
   short_description: "Call Agnes text, image, and video generation APIs."
-  default_prompt: "Use Agnes AI to generate text, images, or videos via the official API."
+  default_prompt: "Use $agnes-ai-generation to generate text, images, or videos via the official Agnes AI API."
