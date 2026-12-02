@@ -6,9 +6,9 @@ An Agent Skills package for generating text, images, and videos through the offi
 
 - [API platform](https://platform.agnes-ai.com/)
 - [Current documentation](https://wiki.agnes-ai.com/en/docs/overview)
-- [Published release v0.1.0](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.1.0)
+- [Current release v0.2.0](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0)
 
-The current source includes the **2026-12-02 API refresh**, which has not been published as a new Release. It updates models and video parameters, fixes task retrieval and failure handling, and adds offline regression tests.
+**v0.2.0 · 2026-12-02** updates default models, migrates to the Video 2.5 API, fixes keyframe requests, task retrieval, and failure handling, and adds optional IPv4 transport plus 40 offline regression tests. See the [release notes](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0) for changes and live validation scope.
 
 ## Models
 

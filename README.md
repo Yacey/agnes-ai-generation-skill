@@ -6,9 +6,9 @@
 
 - [API 平台](https://platform.agnes-ai.com/)
 - [当前官方文档](https://wiki.agnes-ai.com/en/docs/overview)
-- [已发布版本 v0.1.0](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.1.0)
+- [当前版本 v0.2.0](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0)
 
-当前源码包含 **2026-12-02 API 更新**，尚未作为新 Release 发布。此次更新迁移到新模型和视频参数，修复任务查询、错误状态与参数校验，并补充离线回归测试。
+**v0.2.0 · 2026-12-02**：更新默认模型，适配 Video 2.5 新接口，修复首尾帧、任务查询与错误处理，增加可选 IPv4 连接及 40 项离线回归测试。完整更新和实测范围见 [Release 说明](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0)。
 
 ## 当前模型
 
