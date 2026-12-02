@@ -2,213 +2,140 @@
 
 [中文](README.md)
 
-Agnes AI Generation Skill is a standard Agent Skills package for calling Agnes AI text, image, and video generation APIs. It can be installed into Codex, Claude Code, OpenClaw, Cursor, Windsurf, and other clients that support Agent Skills. After installation, AI agents can use Agnes models for text generation, text-to-image, image-to-image, text-to-video, image-to-video, multi-image video, and keyframe animation workflows.
+An Agent Skills package for generating text, images, and videos through the official Agnes API. It supports Codex, Claude Code, OpenClaw, Cursor, Windsurf, and other Agent Skills clients. The Python CLI uses only the standard library.
 
-Official platform: [https://platform.agnes-ai.com/](https://platform.agnes-ai.com/)
+- [API platform](https://platform.agnes-ai.com/)
+- [Current documentation](https://wiki.agnes-ai.com/en/docs/overview)
+- [Current release v0.2.0](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0)
 
-Latest release: [v0.1.0 - Agnes Generation Skill](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.1.0)
+**v0.2.0 · 2026-12-02** updates default models, migrates to the Video 2.5 API, fixes keyframe requests, task retrieval, and failure handling, and adds optional IPv4 transport plus 40 offline regression tests. See the [release notes](https://github.com/Yacey/agnes-ai-generation-skill/releases/tag/v0.2.0) for changes and live validation scope.
 
-This release prioritizes the newer Agnes Video V2.0 `video_id` result lookup, returns generated media `urls` by default without downloading files, and documents that Agnes Responses API multi-turn function calling is not suitable for agent automatic tool loops yet. See [Releases](https://github.com/Yacey/agnes-ai-generation-skill/releases) for the full notes.
+## Models
 
-## Features
+| Use | Default | Alternatives |
+| --- | --- | --- |
+| Text, streaming, tool-call requests | `agnes-3.0-flash` | `agnes-3.0-pro`, `agnes-2.5-pro`, `agnes-2.5-pro-beta`, `agnes-2.5-pro-theta` |
+| Image generation, editing, composition | `agnes-image-2.5-flash` | `agnes-image-2.1-flash`, `agnes-image-2.0-flash` |
+| Text-to-video, keyframes, reference media | `agnes-video-2.5` | `agnes-video-2.5-flash` |
 
-- Text generation with `agnes-2.0-flash`
-- Streaming text responses
-- OpenAI-compatible tool-calling request shape
-- Text-to-image with `agnes-image-2.1-flash`
-- Image-to-image editing with `agnes-image-2.1-flash`
-- High-information-density image generation
-- Text-to-video with `agnes-video-v2.0`
-- Image-to-video with `agnes-video-v2.0`
-- Multi-image video generation
-- Keyframe animation
-- Prompt-based motion and scene control
-- Cinematic video output
-- Asynchronous video task creation
-- Polling-based video result retrieval
-- Seed-based reproducibility
-- Automatic English prompt translation for non-English image/video prompts
+Override each generation command with `--model`. Availability and limits depend on your account and the service response. Agnes lists **November 30, 2026** as the retirement date of `agnes-2.5-flash`, even though the Quickstart still uses it. Avoid that stale example. `agnes-2.0-flash` is also deprecated.
 
-## Quick Start
+View the bundled documentation snapshot, or try experimental OpenAI-compatible model discovery with a key:
 
-### 1. Apply for an Agnes API Key
+```powershell
+python scripts/agnes_api.py models
+python scripts/agnes_api.py models --live
+```
 
-1. Open [https://platform.agnes-ai.com/](https://platform.agnes-ai.com/).
-2. Register or sign in.
-3. Create an API key from the platform.
-4. Provide the API key to the AI in a trusted current session, or configure it as a local environment variable.
+On 2026-12-02, a live `GET /v1/models` returned 13 model IDs, including IDs documented as retired or deprecated. Listing does not establish invocation access. No explicit official contract was found for this endpoint, so `--live` remains experimental and preserves errors such as 401/404. The local snapshot retains documented lifecycle notes; discovery does not reactivate retired IDs. The separately documented `agnes-sys1-1.0` uses `/v1/systemone` with a decision schema. It is not wrapped by this CLI and must not be sent as a chat model.
 
-Do not commit API keys to Git, README files, screenshots, or public chat logs.
+## Install and Configure
 
-### 2. Install This Skill
-
-Install into the current agent:
+Requires Python 3.10 or newer.
 
 ```powershell
 npx skills add Yacey/agnes-ai-generation-skill
 ```
 
-Install into all supported agents:
-
-```powershell
-npx skills add Yacey/agnes-ai-generation-skill --all
-```
-
-### 3. Configure the API Key
-
-For the current PowerShell session:
+Add `--all` for all supported agents. Create a key at the [API platform](https://platform.agnes-ai.com/) and configure the current PowerShell session:
 
 ```powershell
 $env:AGNES_API_KEY="YOUR_API_KEY"
 ```
 
-For persistent Windows user-level configuration:
+`AGNES_API_TOKEN` and `APIHUB_AGNES_API_KEY` are also accepted. Never commit keys. For persistent Windows user configuration:
 
 ```powershell
 [Environment]::SetEnvironmentVariable("AGNES_API_KEY", "YOUR_API_KEY", "User")
 ```
 
-The script also accepts:
+Open a new terminal or restart the agent to inherit persistent environment changes.
 
-- `AGNES_API_KEY`
-- `AGNES_API_TOKEN`
-- `APIHUB_AGNES_API_KEY`
-
-### 4. Use the Skill
-
-Ask your AI agent:
-
-```text
-Use Agnes to generate a high-information-density futuristic city image.
-```
-
-Or:
-
-```text
-Use Agnes to turn this image into a cinematic video.
-```
-
-## Usage Examples
-
-Text:
+If a local IPv6 route causes TLS connection timeouts, optionally force IPv4 for this CLI session:
 
 ```powershell
-python scripts/agnes_api.py text --prompt "Write a concise product tagline for an AI assistant."
+$env:AGNES_FORCE_IPV4="1"
 ```
 
-Text-to-image:
+This affects only the script's requests, preserves TLS certificate and hostname verification, and does not change system network settings.
+
+## Examples
+
+Text and streaming:
 
 ```powershell
-python scripts/agnes_api.py image --prompt "A luminous floating city above a misty canyon at sunrise, cinematic realism" --size 1024x768
+python scripts/agnes_api.py text --prompt "Write a concise product tagline."
+python scripts/agnes_api.py text --model agnes-3.0-pro --prompt "Explain this design tradeoff." --stream
 ```
 
-Image-to-image:
+Image generation and editing:
 
 ```powershell
-python scripts/agnes_api.py image --prompt "Turn the scene into a rainy cyberpunk night while preserving composition" --image https://example.com/input.png
+python scripts/agnes_api.py image --prompt "A futuristic city market, flying cars, holographic signs, cinematic realism" --size 2K --ratio 16:9
+python scripts/agnes_api.py image --prompt "Turn the scene into a rainy cyberpunk night while preserving composition" --image https://example.com/input.png --size 1K
 ```
 
-Text-to-video:
+For Image 2.1/2.5, prefer `1K`, `2K`, `3K`, or `4K` with `--ratio`. Legacy exact sizes such as `1024x768` are accepted, but the provider may normalize dimensions. Explicit Image 2.0 selection defaults to the older `1024x768` format. Repeat `--image` for composition.
+
+Text-to-video, single-image animation, and first/last-frame control:
 
 ```powershell
-python scripts/agnes_api.py video --prompt "A cinematic shot of a cat walking on the beach at sunset" --poll
+python scripts/agnes_api.py video --prompt "A cat walks on the beach at sunset, gentle camera tracking" --seconds 5 --size 720P --poll
+python scripts/agnes_api.py video --prompt "Animate subtle camera movement and natural lighting" --image https://example.com/input.png --poll
+python scripts/agnes_api.py video --prompt "A smooth transition between the two compositions" --mode keyframe --first-frame https://example.com/first.png --last-frame https://example.com/last.png --poll
 ```
 
-Video commands default to `--num-frames 121 --frame-rate 24` to reduce instability from missing core video parameters. The script validates `num_frames` before sending requests: it must satisfy `8n + 1` and be no more than `441`. It also checks frame rate and dimensions.
-
-Image-to-video:
+A single `--image` defaults to first-frame control; multiple images default to reference mode. Reference media:
 
 ```powershell
-python scripts/agnes_api.py video --prompt "Animate subtle camera movement and natural lighting" --image https://example.com/image.png --poll
+python scripts/agnes_api.py video --mode reference --prompt "Use the character in <Picture 1> and rhythm in <Audio 1>" --image https://example.com/character.png --audio https://example.com/music.mp3 --poll
+python scripts/agnes_api.py video --mode reference --prompt "Follow the motion of <Video 1> in a moonlit setting" --reference-video https://example.com/motion.mp4 --poll
 ```
 
-Multi-image / keyframe video:
+Video 2.5 uses `seconds` and resolution-tier `size`; text and reference modes default to `aspect_ratio=16:9`. The live keyframe service rejects `aspect_ratio`, so the CLI omits it in that mode and rejects explicit `--aspect-ratio` before generation. Old `num_frames`, `frame_rate`, `width`, and `height` fields are also rejected. Flash supports only `720P`, up to 5 reference images and 3 audio clips, and no reference video.
+
+The old `--mode keyframes` alias maps one or two `--image` values to first/last frames. Frame-based parameters remain available only with explicit `--model agnes-video-v2.0`; current access to that legacy model has not been verified.
+
+Retrieve with the creation model and ID type:
 
 ```powershell
-python scripts/agnes_api.py video --prompt "Create a smooth cinematic transition between the two keyframes" --image https://example.com/a.png --image https://example.com/b.png --mode keyframes --poll
+python scripts/agnes_api.py video-get video_123456 --id-kind video_id --model-name agnes-video-2.5
+python scripts/agnes_api.py video-get video_123456 --id-kind video_id --model-name agnes-video-2.5-flash
 ```
 
-Retrieve a video task:
+Creation output supplies follow-up commands in `next_steps`; polling preserves ID type and model. Deliver URLs when `status=completed`; failed tasks exit unsuccessfully.
+
+## Prompts and Output
+
+Prompts are sent unchanged by default. Add `--translate-prompt` to request English translation through the text model, adding an API call and possible credit usage. The old `--no-translate-prompt` remains compatible. Keep the original prompt when quoted text or language-specific details matter.
+
+Output includes fields such as `content`, `urls`, `prompt_used`, `translated_prompt`, and `next_steps`, plus `raw`. Use `--raw` for the provider response alone. Return generated URLs by default and download when requested. Streaming text is aggregated into `content`, with event and completion information.
+
+`text --tools-json` and `--tool-choice-json` send tool-call parameters. The CLI does not execute tools or implement an automatic multi-turn tool loop. Older Responses API failures are historical observations rather than evidence about current models. This CLI uses Chat Completions.
+
+## Validation
+
+Offline tests need no key and make no Agnes requests:
 
 ```powershell
-python scripts/agnes_api.py video-get video_123456
+python -m unittest discover -s tests -v
 ```
 
-By default, command output is normalized with common fields such as `content`, `urls`, `translated_prompt`, and `next_steps`, while preserving the provider response under `raw`.
-
-By default, return generated image or video `urls` directly. Do not download, save, or inspect media locally unless the user explicitly asks for a local file or visual inspection.
-
-Streaming text output also includes aggregated `content`, event count, completion status, and a short raw prefix so the result is easier to inspect.
-
-When the create response includes `video_id`, the script prefers the newer result endpoint: `/agnesapi?video_id=...`. It falls back to the legacy `task_id` endpoint only when `video_id` is absent. For completed video tasks, the script extracts direct mp4 URLs from `video_url`, `url`, or the live-response field `remixed_from_video_id`, then places them in `urls`.
-
-Note: Agnes Responses API multi-turn function calling is currently not suitable as the automatic tool-loop model for agents such as Codex or Claude Code. This skill's script uses the chat completions path; tool calling should be treated as request-shape compatibility rather than stable multi-turn tool execution.
-
-Add `--raw` to print only the original Agnes response:
-
-```powershell
---raw
-```
-
-Light smoke test. By default, this checks text, streaming text, tool-calling request shape, and text-to-image only. It does not create video tasks:
+These **live tests** make text and image generation requests and may consume credit. Video creation requires explicit selection:
 
 ```powershell
 python scripts/agnes_api.py smoke-test
-```
-
-The tool-calling request can be accepted by Agnes without returning `tool_calls` consistently. By default this is reported as a warning. Use strict mode to fail in that case:
-
-```powershell
-python scripts/agnes_api.py smoke-test --strict-tools
-```
-
-Image-to-image smoke test:
-
-```powershell
 python scripts/agnes_api.py smoke-test --include-image-edit
+python scripts/agnes_api.py smoke-test --video-case text-to-video --poll-video
 ```
 
-Single video case test:
+Video cases: `text-to-video`, `image-to-video`, `multi-image`, `keyframes`. Missing `tool_calls` warns by default; add `--strict-tools` to fail instead.
 
-```powershell
-python scripts/agnes_api.py smoke-test --video-case text-to-video
-```
+**Live API validation on 2026-12-02** passed 3.0 Flash plain text, aggregated SSE, and tool-call structure checks; 3.0 Pro plain text; and Image 2.5 generation and editing. Both image outputs were readable and decoded as 1024×1024 PNGs. Pixel checks and independent visual inspection confirmed a centered red square changed to blue on a near-white background. This establishes simple instruction and file-output behavior; complex visual quality was not evaluated. The optional IPv4 mode also passed live model discovery and streamed text requests.
 
-## Prompt Language
+Flash text-to-video passed creation, polling, MP4 retrieval, and actual browser playback/decoding: 1280×720, returned duration 4.48 seconds, with simple motion visible. Standard creation was blocked by `insufficient_user_quota`. The keyframe ratio defect was fixed; corrected Flash keyframe retries and image-reference tests returned `503 video_queue_full`, so those modes have no confirmed final media. See the [validation record](references/live-validation-2026-12-02.md). Forty offline regression tests cover request construction, model propagation, retrieval, transport, and failures. Historical v0.1.0 tests do not establish new-model validation.
 
-English prompts are more stable for Agnes video generation. For image and video calls, this skill automatically translates non-English prompts to English before sending them to the Agnes image/video APIs. It preserves subjects, scene details, style, lighting, composition, camera movement, motion, and constraints.
-
-To disable automatic translation:
-
-```powershell
-python scripts/agnes_api.py video --prompt "non-English prompt" --no-translate-prompt
-```
-
-## Validation Status
-
-Confirmed by live API:
-
-- Basic text
-- Streaming text
-- Tool-calling request shape
-- Text-to-image
-- Image-to-image
-- High-information-density text-to-image
-- Non-English prompt auto-translation for text-to-image
-- Non-English prompt auto-translation for text-to-video task creation
-- Completed text-to-video retrieval with a direct mp4 URL
-- Completed image-to-video retrieval with a direct mp4 URL
-
-Supported but not fully re-tested end-to-end in the latest pass:
-
-- Multi-image video
-- Keyframe video
-
-Not fully confirmed end-to-end yet:
-
-- Completed URL retrieval for every multi-image video and keyframe animation task
-
-A previous live text-to-video retrieval returned a provider-side `division by zero` error; a later short text-to-video task completed successfully and returned an mp4 URL. Keep provider errors visible when retrying video modes.
+See [references/api.md](references/api.md) for parameters, sources, and documentation differences.
 
 ## License
 
