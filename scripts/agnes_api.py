@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import os
 from pathlib import Path
 import re
+import socket
 import sys
 import time
 import urllib.parse
@@ -27,6 +29,53 @@ IMAGE_RATIOS = ("1:1", "3:4", "4:3", "16:9", "9:16", "2:3", "3:2", "21:9")
 VIDEO_SIZES = ("720P", "1080P", "1K", "2K")
 VIDEO_RATIOS = ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
 SIZE_RE = re.compile(r"^[1-9]\d*x[1-9]\d*$")
+
+
+def _create_ipv4_connection(
+    address: tuple[str, int],
+    timeout: Any = socket._GLOBAL_DEFAULT_TIMEOUT,
+    source_address: tuple[str, int] | None = None,
+) -> socket.socket:
+    """Resolve only this connection as IPv4, without changing global DNS."""
+    host, port = address
+    last_error: OSError | None = None
+    for family, socktype, proto, _, sockaddr in socket.getaddrinfo(
+        host, port, socket.AF_INET, socket.SOCK_STREAM
+    ):
+        sock = None
+        try:
+            sock = socket.socket(family, socktype, proto)
+            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(sockaddr)
+            return sock
+        except OSError as exc:
+            last_error = exc
+            if sock is not None:
+                sock.close()
+    if last_error is not None:
+        raise last_error
+    raise OSError(f"No IPv4 addresses found for {host}")
+
+
+class _IPv4HTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        # Keep HTTPSConnection.connect() for normal TLS verification and SNI.
+        self._create_connection = _create_ipv4_connection
+
+
+class _IPv4HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_IPv4HTTPSConnection, req, context=self._context)
+
+
+def _open_request(req: urllib.request.Request, timeout: int = 120) -> Any:
+    if os.environ.get("AGNES_FORCE_IPV4") == "1":
+        return urllib.request.build_opener(_IPv4HTTPSHandler()).open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 def get_api_key() -> str:
@@ -51,7 +100,7 @@ def request_json(method: str, path: str, payload: dict[str, Any] | None = None) 
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with _open_request(req, timeout=120) as resp:
             text = resp.read().decode("utf-8")
             data = json.loads(text) if text else {}
             if not isinstance(data, dict):
@@ -82,7 +131,7 @@ def request_text(method: str, path: str, payload: dict[str, Any] | None = None) 
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with _open_request(req, timeout=120) as resp:
             return resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -465,8 +514,12 @@ def video_payload(args: argparse.Namespace) -> dict[str, Any]:
         "mode": mode,
         "seconds": seconds,
         "size": size,
-        "aspect_ratio": aspect_ratio,
     }
+    if mode == "keyframe":
+        if args.aspect_ratio is not None:
+            raise SystemExit("Keyframe mode follows the input image dimensions; omit --aspect-ratio.")
+    else:
+        payload["aspect_ratio"] = aspect_ratio
     if args.seed is not None:
         payload["seed"] = args.seed
     if mode == "text":
@@ -712,8 +765,16 @@ def smoke_video_payload(
 def cmd_smoke_test(args: argparse.Namespace) -> None:
     validate_poll_settings(args.video_timeout, args.video_interval)
     options = image_options(args.image_model, args.image_size, args.image_ratio)
-    # Validate all supplied video settings before any live text/image request.
-    smoke_video_payload(args, "A simple smoke test")
+    # Validate every selected mode before any live text/image request. Keyframes
+    # inherit input dimensions and must reject an explicit aspect ratio here.
+    selected_cases = set(args.video_case or [])
+    for case in selected_cases or {"text-to-video"}:
+        images = None
+        if case in {"image-to-video", "multi-image", "keyframes"}:
+            images = ["https://example.com/first.png"]
+            if case != "image-to-video":
+                images.append("https://example.com/last.png")
+        smoke_video_payload(args, "A simple smoke test", images, "keyframes" if case == "keyframes" else None)
     text = request_json(
         "POST",
         "/v1/chat/completions",
@@ -783,7 +844,6 @@ def cmd_smoke_test(args: argparse.Namespace) -> None:
 
     image_edit = None
     edited_image_url = None
-    selected_cases = set(args.video_case or [])
     needs_second_image = bool(selected_cases.intersection({"multi-image", "keyframes"}))
     if args.include_image_edit or needs_second_image:
         image_edit = request_json(

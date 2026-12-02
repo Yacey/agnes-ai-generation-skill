@@ -1,6 +1,6 @@
 # Agnes AI API Reference
 
-Contract review date: **2026-12-02**. These are documented request contracts, not a claim that every model is enabled or live-tested.
+Contract review date: **2026-12-02**. These are documented request contracts with the live differences noted below, not a claim that every model is enabled or live-tested. See the [live validation record](live-validation-2026-12-02.md) for tested cases, media checks, and provider blockers.
 
 Host: `https://apihub.agnes-ai.com`; authenticate with `Authorization: Bearer YOUR_API_KEY` and send JSON with `Content-Type: application/json`. The OpenAI SDK uses base URL `https://apihub.agnes-ai.com/v1`; the CLI stores the host without `/v1` and supplies complete paths.
 
@@ -36,7 +36,7 @@ Optional fields include `top_p`, `stream`, `tools`, and `tool_choice`. Text is r
 
 The 3.0 docs also describe `/v1/responses`, `/v1/messages`, multimodal message blocks, and extension fields. This CLI exposes Chat Completions generation, not every documented endpoint or a complete agent loop. Earlier v0.1.0 Responses continuation failures are historical, not a new-model reliability test.
 
-`models --live` attempts `GET /v1/models`. This is experimental OpenAI-compatible discovery: no explicit official Agnes contract was found for this endpoint. It requires a key, may be unsupported, and reports provider errors rather than substituting a success claim.
+`models --live` requests `GET /v1/models`. A live request on 2026-12-02 returned 13 IDs, including officially retired/deprecated models. The response is discovery data, not proof that each model can be invoked. This remains experimental OpenAI-compatible discovery because no explicit official Agnes contract was found for this endpoint. It requires a key and preserves provider errors; it does not change the documented lifecycle in `models.json`.
 
 ## Images
 
@@ -77,7 +77,7 @@ URL responses normally contain `data[].url`. Do not assume Base64 results contai
 
 Create: `POST /v1/videos`. Retrieve: `GET /agnesapi?video_id=<ID>&model_name=<CREATION_MODEL>`.
 
-Defaults: `model=agnes-video-2.5`, `seconds="5"`, `size="720P"`, `aspect_ratio="16:9"`.
+Defaults: `model=agnes-video-2.5`, `seconds="5"`, `size="720P"`. Text/reference modes default to `aspect_ratio="16:9"`; keyframe mode omits `aspect_ratio`.
 
 | Field | Supported values |
 | --- | --- |
@@ -86,7 +86,7 @@ Defaults: `model=agnes-video-2.5`, `seconds="5"`, `size="720P"`, `aspect_ratio="
 | `mode` | `text`, `keyframe`, `reference` |
 | `seconds` | String integer from `"4"` through `"12"` |
 | `size` | Standard: `720P`, `1080P`, `1K`, `2K`; Flash: `720P` only |
-| `aspect_ratio` | `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16` |
+| `aspect_ratio` | Text/reference only: `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16`; omit for keyframe mode |
 | `seed` | Optional integer |
 | `n` | Only `1` |
 
@@ -101,6 +101,8 @@ Video 2.5 does **not** accept `width`, `height`, `fps`, `num_frames`, `num_infer
 | `reference` | At least one nonempty `images`, `audios`, `videos` | `first_frame`, `last_frame` |
 
 Keyframe control attempts to preserve the actual first/last composition. Reference mode uses content, style, motion, or rhythm and may recompose the scene. Media URLs must be publicly accessible until completion.
+
+**Live contract difference:** a 2026-12-02 keyframe request with `aspect_ratio` received HTTP 400. The CLI therefore omits that field for keyframe requests and rejects an explicit `--aspect-ratio` in keyframe mode before sending a request. Text/reference modes retain the ratio option. The rejected request does not validate a completed keyframe video.
 
 Standard 2.5 supports up to 8 reference images, 3 audio files, and 1 video, at most 12 reference files in total. Flash supports at most 5 images and 3 audios; nonempty video references are rejected. The service additionally validates media dimensions, file sizes, frame rates, and source durations; local mode/count validation does not inspect remote files.
 
@@ -141,4 +143,6 @@ Use public `status` and `progress`, not `internal_status` or `internal_progress`
 
 Common statuses include `400` invalid parameters, `401/403` authorization or model access, `404` unknown task or unsupported route, `429` rate limiting, and `500/503` provider failures. Preserve status and provider error details without credentials. Do not automatically repeat generation requests, since that can create duplicate billable tasks.
 
-Offline tests verify local contracts and error handling without a provider key. The 2026-12-02 update did not run new paid-capable generation requests; official examples and v0.1.0 historical tests are not new-model end-to-end verification.
+If a local IPv6 route causes TLS connection timeouts, `AGNES_FORCE_IPV4=1` optionally selects IPv4 for this script's requests. It preserves TLS certificate/hostname verification and does not change system networking. A connection workaround is distinct from a successful API or media result.
+
+Offline tests verify local request contracts and error handling without a provider key. The [2026-12-02 live validation record](live-validation-2026-12-02.md) separately documents successful text/image calls, image decoding/pixel checks, completed playable Flash text-to-video, the corrected keyframe parameter, and remaining video quota/queue limits. Official examples and v0.1.0 historical tests are not new-model end-to-end verification.

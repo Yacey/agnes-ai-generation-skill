@@ -137,6 +137,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(payload["first_frame"], "https://example.com/a.png")
         self.assertEqual(payload["last_frame"], "https://example.com/b.png")
 
+    def test_keyframe_omits_aspect_ratio_for_both_current_models(self):
+        for model in ("agnes-video-2.5", "agnes-video-2.5-flash"):
+            with self.subTest(model=model):
+                self.responses.append((200, {"video_id": "video_123", "status": "queued"}))
+                self.run_command("video", "--model", model, "--prompt", "A cat", "--image", "https://example.com/a.png")
+                self.assertNotIn("aspect_ratio", self.requests[-1][2])
+
+    def test_keyframe_explicit_aspect_ratio_is_rejected_before_creation(self):
+        with self.assertRaises(SystemExit):
+            self.run_command("video", "--prompt", "A cat", "--image", "https://example.com/a.png", "--aspect-ratio", "16:9")
+        self.assertEqual(self.requests, [])
+
     def test_audio_and_video_reference_use_top_level_arrays(self):
         self.responses.append((200, {"video_id": "video_123", "status": "queued"}))
         self.run_command("video", "--prompt", "Follow <Video 1>", "--audio", "https://example.com/music.mp3", "--videos-json", '[{"url":"https://example.com/input.mp4","start_seconds":2,"require_audio":true}]')
@@ -285,7 +297,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.requests[5][2], {
             "model": "agnes-video-2.5-flash",
             "prompt": "Create a smooth keyframe transition between the two icons, stable centered composition",
-            "mode": "keyframe", "seconds": "5", "size": "720P", "aspect_ratio": "16:9",
+            "mode": "keyframe", "seconds": "5", "size": "720P",
             "first_frame": "https://example.com/input.png", "last_frame": "https://example.com/edited.png",
         })
         self.assertEqual(self.requests[6][1], "/agnesapi?video_id=uuid-smoke&model_name=agnes-video-2.5-flash")
@@ -294,6 +306,13 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):
             args = api.build_parser().parse_args(["smoke-test", "--video-case", "text-to-video", "--video-num-frames", "81"])
             args.func(args)
+        self.assertEqual(self.requests, [])
+
+    def test_smoke_keyframe_aspect_ratio_rejected_before_any_live_call(self):
+        for case in ("image-to-video", "keyframes"):
+            with self.subTest(case=case), self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):
+                args = api.build_parser().parse_args(["smoke-test", "--video-case", case, "--video-aspect-ratio", "16:9"])
+                args.func(args)
         self.assertEqual(self.requests, [])
 
 

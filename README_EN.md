@@ -27,7 +27,7 @@ python scripts/agnes_api.py models
 python scripts/agnes_api.py models --live
 ```
 
-The snapshot does not establish account access. No explicit official contract was found for `/v1/models`; `--live` is not guaranteed to work and preserves errors such as 401/404. The separately documented `agnes-sys1-1.0` uses `/v1/systemone` with a decision schema. It is not wrapped by this CLI and must not be sent as a chat model.
+On 2026-12-02, a live `GET /v1/models` returned 13 model IDs, including IDs documented as retired or deprecated. Listing does not establish invocation access. No explicit official contract was found for this endpoint, so `--live` remains experimental and preserves errors such as 401/404. The local snapshot retains documented lifecycle notes; discovery does not reactivate retired IDs. The separately documented `agnes-sys1-1.0` uses `/v1/systemone` with a decision schema. It is not wrapped by this CLI and must not be sent as a chat model.
 
 ## Install and Configure
 
@@ -50,6 +50,14 @@ $env:AGNES_API_KEY="YOUR_API_KEY"
 ```
 
 Open a new terminal or restart the agent to inherit persistent environment changes.
+
+If a local IPv6 route causes TLS connection timeouts, optionally force IPv4 for this CLI session:
+
+```powershell
+$env:AGNES_FORCE_IPV4="1"
+```
+
+This affects only the script's requests, preserves TLS certificate and hostname verification, and does not change system network settings.
 
 ## Examples
 
@@ -84,7 +92,7 @@ python scripts/agnes_api.py video --mode reference --prompt "Use the character i
 python scripts/agnes_api.py video --mode reference --prompt "Follow the motion of <Video 1> in a moonlit setting" --reference-video https://example.com/motion.mp4 --poll
 ```
 
-Video 2.5 uses `seconds`, resolution-tier `size`, and `aspect_ratio`. It does not accept old `num_frames`, `frame_rate`, `width`, or `height` fields; the CLI rejects them before generation. Flash supports only `720P`, up to 5 reference images and 3 audio clips, and no reference video.
+Video 2.5 uses `seconds` and resolution-tier `size`; text and reference modes default to `aspect_ratio=16:9`. The live keyframe service rejects `aspect_ratio`, so the CLI omits it in that mode and rejects explicit `--aspect-ratio` before generation. Old `num_frames`, `frame_rate`, `width`, and `height` fields are also rejected. Flash supports only `720P`, up to 5 reference images and 3 audio clips, and no reference video.
 
 The old `--mode keyframes` alias maps one or two `--image` values to first/last frames. Frame-based parameters remain available only with explicit `--model agnes-video-v2.0`; current access to that legacy model has not been verified.
 
@@ -123,7 +131,9 @@ python scripts/agnes_api.py smoke-test --video-case text-to-video --poll-video
 
 Video cases: `text-to-video`, `image-to-video`, `multi-image`, `keyframes`. Missing `tool_calls` warns by default; add `--strict-tools` to fail instead.
 
-This refresh checks contracts against official documentation as of **2026-12-02** and uses offline tests for request construction, model propagation, retrieval, and failures. No key is configured in the update environment, so **new live generation requests have not been run**. Historical v0.1.0 tests do not establish end-to-end validation of new models.
+**Live API validation on 2026-12-02** passed 3.0 Flash plain text, aggregated SSE, and tool-call structure checks; 3.0 Pro plain text; and Image 2.5 generation and editing. Both image outputs were readable and decoded as 1024×1024 PNGs. Pixel checks and independent visual inspection confirmed a centered red square changed to blue on a near-white background. This establishes simple instruction and file-output behavior; complex visual quality was not evaluated. The optional IPv4 mode also passed live model discovery and streamed text requests.
+
+Flash text-to-video passed creation, polling, MP4 retrieval, and actual browser playback/decoding: 1280×720, returned duration 4.48 seconds, with simple motion visible. Standard creation was blocked by `insufficient_user_quota`. The keyframe ratio defect was fixed; corrected Flash keyframe retries and image-reference tests returned `503 video_queue_full`, so those modes have no confirmed final media. See the [validation record](references/live-validation-2026-12-02.md). Forty offline regression tests cover request construction, model propagation, retrieval, transport, and failures. Historical v0.1.0 tests do not establish new-model validation.
 
 See [references/api.md](references/api.md) for parameters, sources, and documentation differences.
 

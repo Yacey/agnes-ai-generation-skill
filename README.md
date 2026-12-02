@@ -20,14 +20,14 @@
 
 各生成命令均可用 `--model` 指定模型，可用性和限额以账号权限及实际响应为准。官方将 `agnes-2.5-flash` 的退役日期列为 **2026-11-30**，但 Quickstart 仍引用它；不要照搬该旧示例。`agnes-2.0-flash` 也已标记弃用。
 
-查看本地文档模型快照；`--live` 则尝试实验性的 OpenAI 兼容模型发现，需要 Key：
+查看本地文档模型快照；`--live` 则请求实验性的 OpenAI 兼容模型发现，需要 Key：
 
 ```powershell
 python scripts/agnes_api.py models
 python scripts/agnes_api.py models --live
 ```
 
-本地列表不代表账号已开通全部模型。官方未找到 `/v1/models` 的明确契约，`--live` 不保证服务端支持，会保留 401/404 等错误。另有 `agnes-sys1-1.0` 决策模型，使用独立的 `/v1/systemone` 契约，当前 CLI 未封装，不能当作聊天模型调用。
+2026-12-02 实测 `GET /v1/models` 返回 13 个模型 ID，其中也包括官方已退役或弃用的 ID；出现在列表中不代表仍能调用。官方未找到该端点的明确契约，`--live` 保留实验性标记，并保留 401/404 等实际错误。本地快照记录官方生命周期，不因发现接口返回某个 ID 而将其恢复为可用。另有 `agnes-sys1-1.0` 决策模型，使用独立的 `/v1/systemone` 契约，当前 CLI 未封装，不能当作聊天模型调用。
 
 ## 安装与配置
 
@@ -50,6 +50,14 @@ $env:AGNES_API_KEY="YOUR_API_KEY"
 ```
 
 持久配置后需重新打开终端或 Agent，使其继承新环境变量。
+
+若本机 IPv6 路由导致 TLS 连接超时，可为当前会话启用可选 IPv4 模式：
+
+```powershell
+$env:AGNES_FORCE_IPV4="1"
+```
+
+此选项仅影响该脚本的请求，保留 TLS 证书与主机名校验，不修改系统网络配置。
 
 ## 命令示例
 
@@ -84,7 +92,7 @@ python scripts/agnes_api.py video --mode reference --prompt "Use the character i
 python scripts/agnes_api.py video --mode reference --prompt "Follow the motion of <Video 1> in a moonlit setting" --reference-video https://example.com/motion.mp4 --poll
 ```
 
-Video 2.5 使用 `seconds`、分辨率档位 `size` 和 `aspect_ratio`，不接受旧版 `num_frames`、`frame_rate`、`width`、`height` 等参数；脚本会提前拒绝。`agnes-video-2.5-flash` 仅支持 `720P`，最多 5 张参考图、3 段参考音频，不支持参考视频。
+Video 2.5 使用 `seconds` 和分辨率档位 `size`；文本与参考模式默认发送 `aspect_ratio=16:9`。首尾帧模式的服务端会拒绝 `aspect_ratio`，脚本在该模式省略它，并提前拒绝显式传入的 `--aspect-ratio`。不接受旧版 `num_frames`、`frame_rate`、`width`、`height` 等参数；脚本会提前拒绝。`agnes-video-2.5-flash` 仅支持 `720P`，最多 5 张参考图、3 段参考音频，不支持参考视频。
 
 旧命令 `--mode keyframes` 仍可将一到两张 `--image` 映射为首尾帧。旧帧数等参数仅在显式选择 `--model agnes-video-v2.0` 时保留；该模型当前服务可用性未核验。
 
@@ -123,7 +131,9 @@ python scripts/agnes_api.py smoke-test --video-case text-to-video --poll-video
 
 视频测试项为 `text-to-video`、`image-to-video`、`multi-image`、`keyframes`。工具调用无 `tool_calls` 时默认警告，可加 `--strict-tools` 视为失败。
 
-本次按 **2026-12-02 官方文档**核对契约，并使用离线测试验证请求构造、模型传递、任务查询及错误处理。当前环境未配置 API Key，**本次没有重跑真实生成请求**。v0.1.0 历史实测不作为新模型已通过端到端验证的证据。
+**2026-12-02 真实 API 验证**已通过 3.0 Flash 普通文本、SSE 聚合及工具调用结构检查、3.0 Pro 普通文本，以及 Image 2.5 生成和编辑。两项图片结果均可读取并解码为 1024×1024 PNG，像素检查及独立查看确认近白底居中的红方块改为蓝方块；这只验证简单指令和文件结果，不代表复杂视觉质量已评估。可选 IPv4 模式另已通过真实模型发现和流式文本请求。
+
+Flash 文生视频已完成创建、查询、MP4 获取及实际播放解码：1280×720，返回时长 4.48 秒，简单运动成立。Standard 创建被 `insufficient_user_quota` 阻止；首尾帧比例参数问题已修复，修复后复测及 Flash 图片参考模式均被 `503 video_queue_full` 阻止，尚未验证这两种模式的最终生成。详见[本轮验证记录](references/live-validation-2026-12-02.md)。40 项离线回归测试覆盖请求构造、模型传递、任务查询、网络与错误处理；v0.1.0 历史实测不作为新模型验证证据。
 
 详细参数、官方来源及已知文档差异见 [references/api.md](references/api.md)。
 
